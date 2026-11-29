@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { openDb, today } from '../src/core/db.js';
 import { createAI } from '../src/ai/index.js';
-import { createKernel } from '../src/core/kernel.js';
+import { createKernel, OmniaError } from '../src/core/kernel.js';
 import { analyze as runRules } from '../src/engines/analysis.js';
 import { createRegistry } from '../src/core/registry.js';
 import { BUILTIN_MODULES } from '../src/modules/index.js';
@@ -980,4 +980,28 @@ test('persistance GitHub : envoi chiffré, restauration au redémarrage, jamais 
     gh.files.set(key, { ...file, text: JSON.stringify(bad) });
     const g = instance(); assert.equal(await g.p.restoreAtStart(), false); assert.match(g.p.status().blocked, /altéré/);
   } finally { await gh.close(); }
+});
+
+test('clé d\'IA saisie dans l\'appli : chiffrée en base, appliquée à chaud, retirée, jamais en clair', async () => {
+  const { createAiKey } = await import('../src/core/cle-ia.js');
+  const { k, db } = setup();
+  const fail = (m, s) => { throw new OmniaError(m, s); };
+  const KEY = 'sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ1234';
+  const make = (phrase, verify) => createAiKey({ db, audit: k.audit, ai: k.ai, phrase, now: () => NOW.toISOString(), fail, verify });
+  await assert.rejects(() => make('', async () => {}).set(KEY), /Phrase d'instance absente/);
+  const ak = make('une phrase assez longue', async () => {});
+  await assert.rejects(() => ak.set('pas-une-cle'), /Clé invalide/);
+  await assert.rejects(() => make('une phrase assez longue', async () => { throw new Error('401'); }).set(KEY), /refusée/);
+  assert.equal(ak.status().stockee, false);
+  assert.equal(k.ai.generative, false);
+  const st = await ak.set(KEY);
+  assert.deepEqual([st.stockee, st.fin], [true, KEY.slice(-4)]);
+  assert.equal(k.ai.provider, 'anthropic'); assert.equal(k.ai.generative, true);
+  const row = db.get('SELECT data FROM secrets');
+  assert.ok(!row.data.includes(KEY) && !row.data.includes('ABCDEFGHIJ'));
+  assert.ok(!JSON.stringify(db.all('SELECT * FROM audit_log')).includes('ABCDEFGHIJ'));
+  assert.equal(make('une autre phrase longue', async () => {}).status().stockee, false); // mauvaise phrase : illisible
+  k.ai.reconfigure({ provider: 'local' });
+  assert.equal(make('une phrase assez longue').load(), true); assert.equal(k.ai.provider, 'anthropic');
+  assert.equal(ak.remove().stockee, false); assert.equal(k.ai.generative, false);
 });
