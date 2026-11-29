@@ -1,0 +1,6 @@
+{
+  "name": "OMNIA + Claude Code (clé API)",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "npm install -g @anthropic-ai/claude-code",
+  "customizations": { "codespaces": { "repositories": { "haynbroit-alt/Logiciel-": { "permissions": { "contents": "write", "pull_requests": "write" } } } } }
+}
