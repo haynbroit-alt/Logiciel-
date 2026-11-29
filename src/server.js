@@ -7,8 +7,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadConfig, isLoopback } from './config.js';
-import { openDb } from './core/db.js';
+import { openDb, now } from './core/db.js';
 import { createAI } from './ai/index.js';
+import { createAiKey } from './core/cle-ia.js';
 import { createKernel, OmniaError } from './core/kernel.js';
 import { AuthError, roleAtLeast, requestContext } from './core/auth.js';
 
@@ -103,7 +104,10 @@ const ROUTES = [
   // Sauvegarde de toute l'instance : réservée aux administrateurs (ou au détenteur du jeton, sans comptes).
   ['POST', '/api/instance/sauvegarde', (k, p, b) => k.backup.seal(b.phrase), 'admin'],
   ['POST', '/api/instance/restauration', (k, p, b) => k.backup.restore(b.sauvegarde, b.phrase), 'admin'],
-  ['GET', '/api/meta', (k) => ({ ...k.meta(), persistance: k.persistence?.status() ?? { configured: false } })],
+  ['GET', '/api/meta', (k) => ({ ...k.meta(), persistance: k.persistence?.status() ?? { configured: false }, cle_ia: k.aiKey?.status() })],
+  // Clé d'IA saisie dans l'appli (chiffrée) : réservée aux administrateurs, jamais renvoyée en clair.
+  ['PUT', '/api/instance/cle-ia', (k, p, b) => k.aiKey.set(b.cle), 'admin'],
+  ['DELETE', '/api/instance/cle-ia', (k) => k.aiKey.remove(), 'admin'],
   ['POST', '/api/instance/persistance', async (k) => {
     try { return { envoyee: await k.persistence?.push(true) ?? false, ...k.persistence?.status() }; } catch (e) { throw new OmniaError(e.message, 502); }
   }, 'admin'],
@@ -300,6 +304,7 @@ export async function start(overrides = {}) {
   const config = loadConfig(overrides);
   const db = openDb(config.dbPath);
   const kernel = createKernel({ db, ai: createAI(config.ai, process.env), config });
+  kernel.aiKey = createAiKey({ db, audit: kernel.audit, ai: kernel.ai, phrase: config.persistence.phrase, model: config.ai.model, now, fail: (m, s) => { throw new OmniaError(m, s); } });
   if (!isLoopback(config.host) && !config.token && !kernel.auth.enabled()) {
     db.close();
     throw new Error('Refus de démarrer : OMNIA_HOST expose le serveur au réseau sans protection. Définissez OMNIA_TOKEN, ou créez d\'abord un compte en accès local.');
@@ -309,6 +314,7 @@ export async function start(overrides = {}) {
   kernel.persistence = createPersistence({ kernel, config });
   await kernel.persistence.restoreAtStart();
   const saver = kernel.persistence.schedule();
+  kernel.aiKey.load(); // après la restauration : la clé enregistrée dans l'appli revient avec la sauvegarde
   const seeded = seedWorkspaces(kernel, config.seed);
   if (seeded) console.log(`[omnia] amorçage : ${seeded} espace(s) créé(s) depuis ${config.seed}`);
   const server = createApp(config, kernel);

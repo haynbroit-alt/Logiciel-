@@ -125,6 +125,9 @@ CREATE TABLE IF NOT EXISTS cinema_exports (
 CREATE TABLE IF NOT EXISTS missions (
   id INTEGER PRIMARY KEY, title TEXT NOT NULL, due_date TEXT, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS secrets (
+  name TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_tasks_ws ON tasks(workspace_id, status);
 CREATE INDEX IF NOT EXISTS idx_tx_ws ON transactions(workspace_id, date);
 CREATE INDEX IF NOT EXISTS idx_actions_ws ON actions(workspace_id, status);

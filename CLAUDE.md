@@ -5,7 +5,8 @@
 - Rôle dans l'écosystème VELYX : la gestion, c'est-à-dire l'application où le propriétaire travaille (comptes,
   espaces, connecteurs, actions soumises à autorisation, journal d'audit). Le portail public est dans NOVARYS.
 - Dépôt public : aucune donnée personnelle, aucun identifiant, aucune clé. Les secrets ne vivent que dans
-  l'environnement du processus (`src/config.js`), jamais en base ni dans git.
+  l'environnement du processus (`src/config.js`), jamais dans git. Seule exception : la clé d'IA saisie dans Réglages
+  (`src/core/cle-ia.js`), stockée chiffrée (AES-256-GCM, phrase `OMNIA_BACKUP_PHRASE`), jamais en clair ni dans le journal.
 - Un connecteur n'est « disponible » que s'il a été essayé contre le vrai service. Sinon son statut le dit.
 - Tout envoi sortant, toute écriture chez un tiers et toute opération financière restent des actions sensibles :
   elles passent par `src/engines/execution.js` et l'autorisation du propriétaire.

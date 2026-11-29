@@ -82,3 +82,8 @@ Un module étend le noyau de l'intérieur. Voir `examples/module-exemple.js`, co
 
 Un module est du code exécuté avec les droits d'OMNIA, sans bac à sable : ne chargez que des modules de confiance.
 Une règle qui échoue est signalée dans le résultat de l'analyse et n'interrompt pas les autres.
+
+## Clé d'IA (administrateurs)
+- `PUT /api/instance/cle-ia` `{ "cle": "sk-ant-…" }` : teste la clé auprès d'Anthropic (quelques jetons), la chiffre avec `OMNIA_BACKUP_PHRASE`, active l'IA à chaud. Renvoie `{ stockee, utilisable, fin }`, jamais la clé.
+- `DELETE /api/instance/cle-ia` : retire la clé, retour au mode local.
+- `GET /api/meta` expose `cle_ia` (même forme).
